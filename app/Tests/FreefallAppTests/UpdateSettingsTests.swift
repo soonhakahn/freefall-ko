@@ -33,6 +33,7 @@ import Testing
     let suite = "ai.freefall.app.update-menu-tests"
     guard let store = UserDefaults(suiteName: suite) else { return }
     store.removePersistentDomain(forName: suite)
+    store.set("en", forKey: "freefall.uiLanguage")  // the title below is the English source string
     defer { store.removePersistentDomain(forName: suite) }
     let u = UpdateController(state: AppState(store: store), appURL: URL(fileURLWithPath: "/nonexistent/Freefall.app"),
                              current: "0.2.0")

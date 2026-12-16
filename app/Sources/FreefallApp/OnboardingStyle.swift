@@ -170,6 +170,7 @@ struct OBChoiceCard: View {
     let selected: Bool
     var enabled = true
     let action: () -> Void
+    @Environment(\.uiLanguage) private var lang
 
     var body: some View {
         Button(action: action) {
@@ -183,7 +184,7 @@ struct OBChoiceCard: View {
                     Text(title).font(.system(.title3, weight: .semibold)).foregroundStyle(OB.ink)
                     Spacer(minLength: 4)
                     if selected {
-                        Label("Selected", systemImage: "checkmark.circle.fill")
+                        Label(L10n.t("Selected", lang), systemImage: "checkmark.circle.fill")
                             .font(.system(.callout, weight: .semibold)).foregroundStyle(OB.accentText)
                             .labelStyle(.titleAndIcon)
                     }
@@ -204,7 +205,7 @@ struct OBChoiceCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .obControl(title, hint: [line, footnote].compactMap { $0 }.joined(separator: ". "),
-                   value: selected ? "Selected" : "Not selected")
+                   value: selected ? L10n.t("Selected", lang) : L10n.t("Not selected", lang))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }
@@ -215,6 +216,7 @@ struct OBSegments<V: Hashable>: View {
     let options: [(value: V, title: String)]
     @Binding var selection: V
     var enabled = true
+    @Environment(\.uiLanguage) private var lang
 
     var body: some View {
         HStack(spacing: 4) {
@@ -233,8 +235,9 @@ struct OBSegments<V: Hashable>: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .obControl("\(label): \(o.title)", hint: "Choose \(o.title) for \(label.lowercased())",
-                           value: on ? "Selected" : "Not selected")
+                .obControl(L10n.t("{1}: {2}", lang, [label, o.title]),
+                           hint: L10n.t("Choose {1} for {2}", lang, [o.title, label.lowercased()]),
+                           value: on ? L10n.t("Selected", lang) : L10n.t("Not selected", lang))
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -249,6 +252,7 @@ struct OBSwitch: View {
     var detail: String?
     @Binding var isOn: Bool
     var hint: String
+    @Environment(\.uiLanguage) private var lang
 
     var body: some View {
         Button { isOn.toggle() } label: {
@@ -260,7 +264,7 @@ struct OBSwitch: View {
                     }
                 }
                 Spacer(minLength: 8)
-                Text(isOn ? "On" : "Off").font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink2)
+                Text(isOn ? L10n.t("On", lang) : L10n.t("Off", lang)).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink2)
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule().fill(isOn ? OB.action : OB.line).frame(width: 38, height: 22)
                     Circle().fill(.white).frame(width: 18, height: 18).padding(2)
@@ -271,7 +275,7 @@ struct OBSwitch: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .obControl(title, hint: hint, value: isOn ? "On" : "Off")
+        .obControl(title, hint: hint, value: isOn ? L10n.t("On", lang) : L10n.t("Off", lang))
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -279,12 +283,13 @@ struct OBSwitch: View {
 /// "On" with a check, or "Off" with an empty circle.
 struct OBStatusTag: View {
     let on: Bool
-    var onText = "On"
-    var offText = "Off"
+    var onText: String? = nil
+    var offText: String? = nil
+    @Environment(\.uiLanguage) private var lang
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 13, weight: .semibold))
-            Text(on ? onText : offText).font(.system(.callout, weight: .semibold))
+            Text(on ? (onText ?? L10n.t("On", lang)) : (offText ?? L10n.t("Off", lang))).font(.system(.callout, weight: .semibold))
         }
         .foregroundStyle(on ? OB.ok : OB.ink2)
         .padding(.horizontal, 10).frame(minHeight: 26)

@@ -15,21 +15,22 @@ struct ShortcutRecorder: View {
     @ViewState private var recording = false
     @ViewState private var monitor: Any?
     @ViewState private var problem: ShortcutRules.Conflict?
+    @Environment(\.uiLanguage) private var lang
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             HStack(spacing: 6) {
-                Keycap(text: recording ? "Press keys" : current?.display ?? "None")
-                Button(recording ? "Cancel" : "Change") { recording ? stop() : start() }
+                Keycap(text: recording ? L10n.t("Press keys", lang) : current?.display ?? L10n.t("None", lang))
+                Button(recording ? L10n.t("Cancel", lang) : L10n.t("Change", lang)) { recording ? stop() : start() }
                 if clearable, current != nil, !recording {
-                    Button("Remove") {
+                    Button(L10n.t("Remove", lang)) {
                         problem = nil
                         onSet(nil)
                     }
                 }
             }
             if let p = problem ?? current.flatMap({ ShortcutRules.conflict($0, others: others.compactMap { $0 }) }) {
-                Text(p.message).font(T.caption).foregroundStyle(p.blocking ? P.cutaway : P.hold)
+                Text(L10n.dynamic(p.message, lang)).font(T.caption).foregroundStyle(p.blocking ? P.cutaway : P.hold)
                     .multilineTextAlignment(.trailing).frame(maxWidth: 280, alignment: .trailing)
             }
         }

@@ -42,6 +42,7 @@ func onboardingState() -> AppState {
     let suite = "ai.freefall.app.onboarding-tests"
     let store = UserDefaults(suiteName: suite)!  // never the real settings
     store.removePersistentDomain(forName: suite)
+    store.set("en", forKey: "freefall.uiLanguage")  // the labels below are the English source strings
     let s = AppState(store: store)
     s.keyIsSaved = { _ in false }
     s.chatgptSignIn = .chatgpt  // no `codex` process in tests

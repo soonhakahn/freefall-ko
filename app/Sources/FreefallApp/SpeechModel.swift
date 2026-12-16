@@ -119,25 +119,25 @@ struct SpeechRecognitionSection: View {
     @StateObject private var models = SpeechModels()
 
     var body: some View {
-        Section(header: FormHeader("Speech recognition")) {
-            Picker("Understand speech with", selection: $state.speechModel) {
-                Text("Cloud").tag("")
+        Section(header: FormHeader(state.t("Speech recognition"))) {
+            Picker(state.t("Understand speech with"), selection: $state.speechModel) {
+                Text(state.t("Cloud")).tag("")
                 ForEach(LocalSpeechModel.all.filter { models.state($0.id) == .ready || $0.id == state.speechModel }) {
-                    Text($0.name + " (on this Mac)").tag($0.id)
+                    Text(state.t("{1} (on this Mac)", [$0.name])).tag($0.id)
                 }
             }
             Text(note).font(T.callout).foregroundStyle(P.ink2)
         }
         .onAppear { models.refresh() }
-        Section(header: FormHeader("Models on this Mac")) {
+        Section(header: FormHeader(state.t("Models on this Mac"))) {
             if models.available {
                 if models.needsRuntime {
-                    Text("On-device speech is not part of this brain. Freefall.dmg includes it; for a source install with Python 3.12 or 3.13, run in the Freefall folder: make app")
+                    Text(state.t("On-device speech is not part of this brain. Freefall.dmg includes it; for a source install with Python 3.12 or 3.13, run in the Freefall folder: make app"))
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
                 ForEach(LocalSpeechModel.all) { row($0) }
             } else {
-                Text("On-device speech needs Python 3.12 or 3.13. Install Python 3.13, delete the .venv folder in the Freefall folder, then run: make app")
+                Text(state.t("On-device speech needs Python 3.12 or 3.13. Install Python 3.13, delete the .venv folder in the Freefall folder, then run: make app"))
                     .font(T.callout).foregroundStyle(P.ink2)
             }
         }
@@ -152,30 +152,30 @@ struct SpeechRecognitionSection: View {
                 switch models.state(m.id) {
                 case .checking, .unavailable: ProgressView().controlSize(.small)
                 case .missing, .failed:
-                    Button("Download") { models.install(m.id) { state.speechModel = m.id } }
+                    Button(state.t("Download")) { models.install(m.id) { state.speechModel = m.id } }
                         .disabled(models.working != nil || models.needsRuntime)
                 case .downloading(let p):
                     ProgressView(value: p).frame(width: 110)
-                    Text("\(Int(p * 100)) %").font(T.mono.monospacedDigit()).foregroundStyle(P.ink2)
-                    Button("Cancel") { models.cancel() }
+                    Text(state.t("{1} %", ["\(Int(p * 100))"] )).font(T.mono.monospacedDigit()).foregroundStyle(P.ink2)
+                    Button(state.t("Cancel")) { models.cancel() }
                 case .ready:
-                    if state.speechModel == m.id { Text("In use").font(T.caption).foregroundStyle(P.landed) }
-                    Button("Remove") {
+                    if state.speechModel == m.id { Text(state.t("In use")).font(T.caption).foregroundStyle(P.landed) }
+                    Button(state.t("Remove")) {
                         if state.speechModel == m.id { state.speechModel = "" }
                         models.remove(m.id)
                     }
                     .disabled(models.working != nil)
                 }
             }
-            Text(m.note).font(T.callout).foregroundStyle(P.ink2)
-            if case .failed(let why) = models.state(m.id) { Text(why).font(T.callout).foregroundStyle(.red) }
-            if let why = models.removalErrors[m.id] { Text(why).font(T.callout).foregroundStyle(.red) }
+            Text(state.dt(m.note)).font(T.callout).foregroundStyle(P.ink2)
+            if case .failed(let why) = models.state(m.id) { Text(state.dt(why)).font(T.callout).foregroundStyle(.red) }
+            if let why = models.removalErrors[m.id] { Text(state.dt(why)).font(T.callout).foregroundStyle(.red) }
         }
     }
 
     var note: String {
         state.speechModel.isEmpty
-            ? "Your voice goes to a cloud service. Download a model below (from Hugging Face) to transcribe on this Mac instead, with no key."
-            : "Used for the talk keys. Your voice stays on this Mac; the text of what you say still goes to your model. Live mode stays off while a model here is in use, because it streams your voice to its model."
+            ? state.t("Your voice goes to a cloud service. Download a model below (from Hugging Face) to transcribe on this Mac instead, with no key.")
+            : state.t("Used for the talk keys. Your voice stays on this Mac; the text of what you say still goes to your model. Live mode stays off while a model here is in use, because it streams your voice to its model.")
     }
 }

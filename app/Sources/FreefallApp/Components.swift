@@ -34,12 +34,13 @@ struct Keycap: View {
 struct ModeSegments: View {
     @Binding var mode: InputMode
     var driveAllowed: Bool
+    @Environment(\.uiLanguage) private var lang
     var body: some View {
         HStack(spacing: 2) {
             ForEach(InputMode.allCases, id: \.self) { m in
                 let disabled = m == .drive && !driveAllowed
                 Button { if !disabled { mode = m } } label: {
-                    Text(m.title)
+                    Text(m.title(lang))
                         .font(.system(size: 12, weight: mode == m ? .semibold : .regular))
                         .foregroundStyle(disabled ? P.ink3 : P.ink)
                         .frame(maxWidth: .infinity)
@@ -53,8 +54,8 @@ struct ModeSegments: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(disabled ? "Turn on Allow Drive mode in Settings first" : m.note)
-                .accessibilityLabel(m.title)
+                .help(disabled ? L10n.t("Turn on Allow Drive mode in Settings first", lang) : m.note(lang))
+                .accessibilityLabel(m.title(lang))
                 .accessibilityAddTraits(mode == m ? .isSelected : [])
             }
         }
@@ -65,20 +66,20 @@ struct ModeSegments: View {
 }
 
 extension InputMode {
-    var title: String {
+    func title(_ lang: UILanguage) -> String {
         switch self {
-        case .dryRun: return "Dry-run"
-        case .background: return "Background"
-        case .drive: return "Drive"
-        case .guide: return "Guide"
+        case .dryRun: return L10n.t("Dry-run", lang)
+        case .background: return L10n.t("Background", lang)
+        case .drive: return L10n.t("Drive", lang)
+        case .guide: return L10n.t("Guide", lang)
         }
     }
-    var note: String {
+    func note(_ lang: UILanguage) -> String {
         switch self {
-        case .dryRun: return "Shows what it would do. Nothing is clicked."
-        case .background: return "Acts in your apps while you keep working. Your pointer stays put."
-        case .drive: return "Uses your real mouse and keyboard. Move to take over."
-        case .guide: return "Explains, points and draws. You do the clicking; it never acts."
+        case .dryRun: return L10n.t("Shows what it would do. Nothing is clicked.", lang)
+        case .background: return L10n.t("Acts in your apps while you keep working. Your pointer stays put.", lang)
+        case .drive: return L10n.t("Uses your real mouse and keyboard. Move to take over.", lang)
+        case .guide: return L10n.t("Explains, points and draws. You do the clicking; it never acts.", lang)
         }
     }
 }
@@ -185,9 +186,9 @@ struct FormHeader: View {
     var body: some View { Text(text).font(T.caption).foregroundStyle(P.ink3) }
 }
 
-func formatDuration(_ s: Double) -> String {
-    if s < 10 { return String(format: "%.1f s", s) }
-    if s < 60 { return String(format: "%.0f s", s) }
-    if s < 3600 { return String(format: "%.0f min", s / 60) }
-    return String(format: "%.0f h", s / 3600)
+func formatDuration(_ s: Double, _ lang: UILanguage = .en) -> String {
+    if s < 10 { return String(format: L10n.t("%.1f s", lang), s) }
+    if s < 60 { return String(format: L10n.t("%.0f s", lang), s) }
+    if s < 3600 { return String(format: L10n.t("%.0f min", lang), s / 60) }
+    return String(format: L10n.t("%.0f h", lang), s / 3600)
 }
