@@ -54,3 +54,4 @@ ollama pull qwen3-vl:8b
 
 MIT. 원본: walidboulanouar/freefall. 이 저장소는 한국어 기본값과 문서만 바꾼 파생본입니다.
 
+
