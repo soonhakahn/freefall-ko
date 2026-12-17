@@ -24,9 +24,11 @@ Keep Win32 calls behind platform checks. Test event encoding with a fake dispatc
 
 ## The merge gate: `make ci`
 
-Nothing merges unless `make ci` passes. CI runs the same targets, one job per
-part, on every pull request (macOS and Linux; Windows runs the same pytest and
-cargo commands). It stops at the first problem:
+Nothing merges unless `make ci` passes. CI runs the same targets on every pull
+request. On macOS, the `macos` check runs Swift, Python and Rust on one Apple
+silicon runner, then checks installation and `make doctor` in a fresh worktree.
+Independent steps still run after a test failure, which fails the entire check.
+Windows runs the same pytest and cargo commands.
 
 | Part | Target | What it checks |
 | --- | --- | --- |
