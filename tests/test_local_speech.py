@@ -195,7 +195,7 @@ def test_local_speech_needs_no_key():
     from freefall.cli import serve_notes
 
     cfg = Config(provider="fake:demo", decider="local", stt="parakeet:v3")
-    assert serve_notes(cfg) == [] and cfg.stt == "parakeet:v3"
+    assert serve_notes(cfg) == ["spoken language: Korean (ko)"] and cfg.stt == "parakeet:v3"
 
 
 def test_the_catalog_is_pinned_and_each_spec_makes_a_recognizer():
