@@ -92,7 +92,12 @@ def test_serve_falls_back_to_local_decider(monkeypatch):
     _clear_keys(monkeypatch)
     cfg = Config(provider="fake:demo", decider="openai:gpt-6-luna")
     notes = serve_notes(cfg)
-    assert cfg.decider == "local" and len(notes) == 2 and "offline" in notes[0] and notes[1] == "spoken language: Korean (ko)"
+    assert (
+        cfg.decider == "local"
+        and len(notes) == 2
+        and "offline" in notes[0]
+        and notes[1] == "spoken language: Korean (ko)"
+    )
     cfg = Config(provider="openrouter:google/gemini-3.1-flash-lite", decider="local")
     assert "OPENROUTER_API_KEY" in serve_notes(cfg)[0]
 
