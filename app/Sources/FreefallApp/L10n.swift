@@ -1941,7 +1941,6 @@ enum L10n {
         "{1} needs a key before it can work.": "{1} 需要密钥才能工作。",
         "{1} → {2}": "{1} → {2}",
     ]
-}
 
     private static let patternOrder: [String] = [
         "Sending your screen, voice and app text to {1}",
@@ -1972,6 +1971,8 @@ enum L10n {
         "Port {1} is taken by another program. Quit it, or change the brain URL in Settings.",
         "Another program is using {1}, so Freefall did not connect to it. Quit that program, or to use a brain you started yourself, turn off Start the brain automatically in Settings > Brain.",
     ]
+
+}
 
 /// Compact interface-language menu. Sits at the top right of the popover
 /// header (and the Settings and onboarding top bars). Shows the chosen
