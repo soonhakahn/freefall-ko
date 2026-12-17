@@ -13,6 +13,12 @@ cd "$(dirname "$0")/.."
 CLT_FW=/Library/Developer/CommandLineTools/Library/Developer/Frameworks
 CLT_LIB=/Library/Developer/CommandLineTools/Library/Developer/usr/lib
 if [ -d "$CLT_FW/Testing.framework" ] && ! xcrun --show-sdk-platform-path >/dev/null 2>&1; then
+  # Swift 6.4's Swift Build engine can find Testing.framework but miss the
+  # macro plugin shipped separately with the Command Line Tools.
+  CLT_PLUGINS=/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
+  if [ -f "$CLT_PLUGINS/libTestingMacros.dylib" ]; then
+    set -- -Xswiftc -plugin-path -Xswiftc "$CLT_PLUGINS" "$@"
+  fi
   exec swift test \
     -Xswiftc -F -Xswiftc "$CLT_FW" \
     -Xlinker -rpath -Xlinker "$CLT_FW" \
