@@ -222,20 +222,26 @@ def test_a_bad_spoken_flag_is_refused(data):
     with pytest.raises(ValueError):
         _receive(data)
 
+
 def test_audio_end_correlates_fallback_error_to_recording(monkeypatch):
     import json
+
     _route(monkeypatch, _Raises(MissingSTTKey("openai:gpt-4o-mini-transcribe")), downloaded=None)
+
     async def run():
         s = Session(Config(stt="openai:gpt-4o-mini-transcribe"))
         events = []
+
         async def emit(kind, **data):
             events.append((kind, data))
+
         s.emit = emit
         s.audio.extend(VOICED)
         await s.receive(json.dumps({"type": "input.audio.end", "data": {"audio_id": "recording-A"}}))
         await s.transcription
         await s.close()
         return events
+
     events = asyncio.run(run())
     error = next(data for kind, data in events if kind == "error")
     assert error["speech_fallback"] is True

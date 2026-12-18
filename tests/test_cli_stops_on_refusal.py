@@ -87,10 +87,9 @@ def test_esc_twice_during_typing_still_stops_the_run_with_its_own_reason():
 
 def approved_type_line_with_a_key_after_the_prompt(keycode, delay_s, pace_s=0.03):
     """
-    Return). The monitor's callback for one more key runs delay_s after the
-    prompt returned, on the tap thread as on a real Mac, while the backend
-    types 20 characters per chunk, pace_s apart (the event loop is blocked
-    while it posts one). Fake input only."""
+    Fake input: a press at delay_s after the prompt closes.
+    The monitor thread queues the key while the event loop is blocked
+    posting the first chunk; pace_s simulates a slow backend."""
     script = 'type "' + "x" * 45 + '"\n'
     brain, provider, backend, _ = make(
         script, decider=FakeDecider({"risk": 4}), dry_run=False, max_turns=1, app_response_timeout_s=0.01
@@ -99,27 +98,32 @@ def approved_type_line_with_a_key_after_the_prompt(keycode, delay_s, pace_s=0.03
     brain.gate.live = True
     timers = []
     holder = {}
+    delivered = threading.Event()
 
     async def confirm(cmd, verdict):
         # terminal_confirm waits on input() in a thread: the loop handles the
         # "y" while the prompt is still open.
         holder["monitor"].handle("key_down", 16, tagged=False)
         await asyncio.sleep(0.005)
-        # The key is pressed delay_s from now. The timer thread may run late on
-        # a slow machine, so the event carries its intended press time, as the
-        # monitor stamps a real key when the OS delivers it.
-        pressed = time.monotonic() + delay_s
-        timer = threading.Timer(delay_s, holder["monitor"].handle, ("key_down", keycode, False, pressed))
-        timers.append(timer)
-        timer.start()
         return True
 
     brain.gate.confirm = confirm
     post = backend.post
 
+    def deliver():
+        # Use a simulated press within the grace window, anchored to the close.
+        holder["monitor"].handle("key_down", keycode, False, brain._answered_t + delay_s)
+        delivered.set()
+
     def paced(event):
         post(event)
         if event.kind == "unicode":
+            # Keep the loop busy until the monitor has queued the callback.
+            if not timers:
+                timer = threading.Timer(delay_s, deliver)
+                timers.append(timer)
+                timer.start()
+                assert delivered.wait(5), "monitor callback did not run"
             time.sleep(pace_s)
 
     backend.post = paced
@@ -186,6 +190,21 @@ def test_another_key_just_after_the_prompt_still_interrupts_the_line(delay_s):
     brain, backend, result = approved_type_line_with_a_key_after_the_prompt(0, delay_s)
     assert len("".join(e.text for e in backend.posted)) < 45
     assert brain.takeovers == 1 and result.status == "stopped"
+
+
+@pytest.mark.parametrize("keycode, interrupted", [(0, True), (min(RETURN_KEYCODES), False)])
+def test_delayed_monitor_dispatch_during_typing(monkeypatch, keycode, interrupted):
+    # Dispatch later than all three chunk sleeps on a loaded runner.
+    real_timer = threading.Timer
+    monkeypatch.setattr(threading, "Timer", lambda delay, callback: real_timer(delay + 0.3, callback))
+    brain, backend, result = approved_type_line_with_a_key_after_the_prompt(keycode, 0.02)
+    posted = len("".join(e.text for e in backend.posted))
+    if interrupted:
+        assert posted < 45
+        assert brain.takeovers == 1 and result.status == "stopped"
+    else:
+        assert posted == 45
+        assert brain.takeovers == 0 and "typing interrupted" not in (result.summary or "")
 
 
 def test_failed_cli_open_cannot_type_in_the_previous_app():

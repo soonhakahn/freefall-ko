@@ -74,6 +74,7 @@ def test_a_folder_other_users_can_read_is_reported_as_shared(tmp_path):
     assert "shared" in text and "other users can read it" in text
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX mode bits")
 def test_a_folder_that_cannot_be_written_is_reported(tmp_path):
     locked = tmp_path / "data"
     locked.mkdir()
@@ -85,10 +86,21 @@ def test_a_folder_that_cannot_be_written_is_reported(tmp_path):
     assert "not writable" in text
 
 
+def test_permission_error_is_reported(tmp_path, monkeypatch):
+    def blocked(**kwargs):
+        raise PermissionError("blocked")
+
+    monkeypatch.setattr(datadir.tempfile, "mkstemp", blocked)
+    assert "not writable" in joined(datadir.report(tmp_path))
+
+
 def test_reporting_writes_nothing(tmp_path):
     AppNotes.in_data_dir(tmp_path).add("Mail", "sign with Best, Sam")
+    mode_before = stat.S_IMODE(tmp_path.stat().st_mode)
     before = {p.name: p.stat().st_mtime_ns for p in tmp_path.iterdir()}
     datadir.report(tmp_path)
     after = {p.name: p.stat().st_mtime_ns for p in tmp_path.iterdir()}
     assert before == after
-    assert stat.S_IMODE(tmp_path.stat().st_mode) == 0o700
+    assert stat.S_IMODE(tmp_path.stat().st_mode) == mode_before
+    if os.name != "nt":
+        assert mode_before == 0o700

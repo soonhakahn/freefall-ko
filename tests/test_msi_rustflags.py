@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from test_check_msi import pe
+
 SCRIPT = Path("clients/windows/packaging/build-msi.ps1")
 
 
@@ -18,9 +20,12 @@ def test_msi_restores_rustflags(tmp_path, original, outcome):
     script = tmp_path / SCRIPT
     script.parent.mkdir(parents=True)
     shutil.copyfile(Path(__file__).resolve().parents[1] / SCRIPT, script)
+    checker = tmp_path / "scripts/ci/check_msi.py"
+    checker.parent.mkdir(parents=True)
+    shutil.copyfile(Path(__file__).resolve().parents[1] / "scripts/ci/check_msi.py", checker)
     client = tmp_path / "clients/target/release/freefall-windows.exe"
     client.parent.mkdir(parents=True)
-    client.write_bytes(b"fixture")
+    client.write_bytes(pe(["kernel32.dll"]))
     env = dict(os.environ, CARGO_OUTCOME=outcome)
     if original is None:
         env.pop("RUSTFLAGS", None)

@@ -390,7 +390,11 @@ class GeminiInteractionsBackend:
                 return []
             text = ev.get("text") or ""
             if ev.get("transcription_type") == "interim":
-                return [LiveEvent("transcript_preview", text=self._said.get(tid, "") + text)] if src == "user" and sources.get(tid) == "user" and text else []
+                return (
+                    [LiveEvent("transcript_preview", text=self._said.get(tid, "") + text)]
+                    if src == "user" and sources.get(tid) == "user" and text
+                    else []
+                )
             if not text:
                 return []
             if src == "user":
