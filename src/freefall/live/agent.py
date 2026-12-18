@@ -679,6 +679,12 @@ class LiveAgent:
 
     async def tool_say(self, text: str = "") -> dict:
         await self.s.emit("say", text=text[:300])
+        cfg = getattr(self.s, "cfg", None)
+        if cfg is not None:
+            from ..audio.tts import speak, tts_enabled
+
+            if tts_enabled(cfg):
+                speak(text, voice=getattr(cfg, "tts_voice", ""), rate=getattr(cfg, "tts_rate", 0))
         return {"ok": True}
 
     async def tool_task(self, op: str = "status", text: str = "") -> dict:

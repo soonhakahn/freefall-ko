@@ -259,6 +259,12 @@ class Config:
     grounder: str = "gemini-computer-use:gemini-3.5-flash-lite"  # "" = AX only
     live_silence_ms: int = 300  # end-of-speech silence before the live model answers
 
+    # text-to-speech replies (Korean edition): speak `say` messages aloud
+    # with the OS built-in voice (macOS `say`, no key/network needed).
+    tts: bool = True
+    tts_voice: str = "Yuna"  # macOS Korean voice; "" = system default
+    tts_rate: int = 0  # words per minute; 0 = voice default
+
     # ChatGPT plan (provider "chatgpt:"): runs the user's own Codex CLI. Off
     # unless that provider is picked. "" = find a trusted `codex` in the usual
     # install folders, then absolute PATH folders; else an absolute path. Never
