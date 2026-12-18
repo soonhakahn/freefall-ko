@@ -198,13 +198,17 @@ extension String {
 
 /// Plays the live agent's voice (PCM16 24 kHz mono chunks) as it streams in.
 public final class VoicePlayer {
-    let engine = AVAudioEngine()
+    let engine: AVAudioEngine
+    let ownsEngine: Bool
     let node = AVAudioPlayerNode()
     let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24_000, channels: 1, interleaved: false)!
     var started = false
     public var onLevel: ((Double) -> Void)?
 
-    public init() {}
+    public init(engine: AVAudioEngine? = nil) {
+        self.engine = engine ?? AVAudioEngine()
+        self.ownsEngine = engine == nil
+    }
 
     public func play(_ pcm: Data) {
         let n = pcm.count / 2
@@ -216,9 +220,12 @@ public final class VoicePlayer {
         for i in 0..<n { dst[i] = Float(Int16(littleEndian: samples[i])) / 32768 }
         onLevel?(AudioLevel.level(samples))
         if !started {
-            engine.attach(node)
-            engine.connect(node, to: engine.mainMixerNode, format: format)
-            do { try engine.start() } catch { return }
+            guard ownsEngine || engine.isRunning else { return }
+            if node.engine == nil {
+                engine.attach(node)
+                engine.connect(node, to: engine.mainMixerNode, format: format)
+            }
+            if ownsEngine { do { try engine.start() } catch { engine.detach(node); return } }
             node.play()
             started = true
         }
@@ -235,7 +242,8 @@ public final class VoicePlayer {
     public func stop() {
         guard started else { return }
         node.stop()
-        engine.stop()
+        if ownsEngine { engine.stop() }
+        if ownsEngine { engine.detach(node) }
         started = false
     }
 }

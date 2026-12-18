@@ -379,7 +379,7 @@ struct SettingsView: View {
                             .font(T.callout).foregroundStyle(P.ink2)
                         if let m = LocalSpeechModel.named(state.speechModel) {
                             // The model wins over this switch, so off here does not mean Live can start.
-                            Text("\(m.name) is picked below, in Speech recognition. Live mode stays off while it is, even with this switch off.")
+                            Text(state.t("{1} is picked below, in Speech recognition. Live mode stays off while it is, even with this switch off.", [m.name]))
                                 .font(T.callout).foregroundStyle(P.ink2)
                         }
                     }
@@ -564,12 +564,12 @@ struct SettingsView: View {
                     }
                 }
             }
-            Section(header: FormHeader("Something not working?")) {
+            Section(header: FormHeader(state.t("Something not working?"))) {
                 HStack {
-                    Button("Copy a report") { reportNote = state.pasteboard.write(state.diagnosticReport()) ? "Copied" : "Could not copy" }
-                    if let reportNote { Text(reportNote).font(T.caption).foregroundStyle(P.ink2) }
+                    Button(state.t("Copy a report")) { reportNote = state.pasteboard.write(state.diagnosticReport()) ? "Copied" : "Could not copy" }
+                    if let reportNote { Text(state.t(reportNote)).font(T.caption).foregroundStyle(P.ink2) }
                 }
-                Text(DiagnosticReport.contents).font(T.callout).foregroundStyle(P.ink2)
+                Text(state.t(DiagnosticReport.contents)).font(T.callout).foregroundStyle(P.ink2)
             }
         }
     }

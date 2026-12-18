@@ -94,6 +94,7 @@ public final class BuddyModel: ObservableObject {
     @Published public var labelText: String = ""
     @Published public private(set) var pose = Pose()
     @Published public var bubble: Bubble?
+    private var previewBubble: Bubble?
     @Published public var confirm: Confirm?
     @Published public var micLevel: Double = 0
     @Published public var ink: [Ink] = []
@@ -155,8 +156,17 @@ public final class BuddyModel: ObservableObject {
     /// A few plain words on the pill: 40 characters at most, never cut mid-word.
     public func showError(_ text: String) { set(state: .error, text: CompanionNotice.fit(text)) }
 
-    public func say(_ text: String) { bubble = Bubble(text: text, style: .say, start: Self.now) }
-    public func transcript(_ text: String) { bubble = Bubble(text: text, style: .transcript, start: Self.now) }
+    public func say(_ text: String) { previewBubble = nil; bubble = Bubble(text: text, style: .say, start: Self.now) }
+    public func transcript(_ text: String) { previewBubble = nil; bubble = Bubble(text: text, style: .transcript, start: Self.now) }
+    public func transcriptPreview(_ text: String) {
+        let preview = Bubble(text: text, style: .transcript, start: Self.now)
+        previewBubble = preview
+        bubble = preview
+    }
+    public func clearTranscriptPreview() {
+        if let preview = previewBubble, bubble == preview { bubble = nil }
+        previewBubble = nil
+    }
 
     /// Who answered the confirmation pill; logged with every approval.
     public enum ConfirmSource: String, Sendable {

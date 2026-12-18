@@ -170,11 +170,13 @@ public final class ClientSession {
     let work = DispatchQueue(label: "freefall.exec")
     let axWork = DispatchQueue(label: "freefall.ax")
     public private(set) var live: LiveState?
+    private var livePreviewsWanted = false
     /// Whether the app's microphone is capturing right now (push to talk
     /// held, or Live on). The app owns the microphone, so it answers; nil
     /// counts Live alone. Read on the main thread, where brain events land.
     public var microphoneOpen: (() -> Bool)?
     lazy var voice = VoicePlayer()
+    public func useLiveVoicePlayer(_ player: VoicePlayer?) { voice.stop(); voice = player ?? VoicePlayer() }
     var lastState: ClientState?
     var lastFocus: (role: String, title: String, context: String)?
     var lastFocusAfter: String?  // the last command run when `lastFocus` was read
@@ -319,6 +321,8 @@ public final class ClientSession {
     }
 
     public func close() {
+        livePreviewsWanted = false
+        cancelTalk()
         stopped = true
         connection.onEvent = nil
         connection.onOpen = nil
@@ -502,6 +506,7 @@ public final class ClientSession {
     }
 
     public func resumeInput() {
+        invalidateFallback()
         stopped = false
         tap?.resetKillSwitch()
     }
@@ -516,6 +521,7 @@ public final class ClientSession {
     public func sendAudio(_ chunk: Data, seq: UInt32) {
         guard mayTalk else { return }
         talk.keep(chunk)
+        talkPreview.append(chunk)
         connection.send(media: MediaFrame(kind: .pcm16, ts: clock.now(), seq: seq, payload: chunk))
     }
 
@@ -540,6 +546,14 @@ public final class ClientSession {
     }
 
     let talk = TalkAudio()
+    let talkPreview = TalkPreview()
+    // Main-thread identity of the only recording eligible for fallback.
+    var fallbackAudioID: String?
+    var activeTalkID: String?
+    var fallbackInProgress = false
+    struct AudioEnd: Encodable { let pointer: ClientState.Point; let audio_id: String }
+
+    func invalidateFallback() { fallbackAudioID = nil; fallbackInProgress = false }
     /// The kept recording (tests).
     var talkPCM: Data { talk.copy }
     var saidOnDeviceNotice = false
@@ -548,7 +562,7 @@ public final class ClientSession {
     /// Apple's on-device speech tries the copy kept on this Mac. The text goes
     /// to the brain like a typed request; when nothing on this Mac can
     /// transcribe it, the brain's message (which says what to set up) shows.
-    func transcribeOnDevice(_ pcm: Data, after e: ErrorEvent) async {
+    func transcribeOnDevice(_ pcm: Data, after e: ErrorEvent, id: String) async {
         let recognizer = config.onDeviceSpeech
         let locale = config.speechLocale
         let choice = await SpeechFallback.choose(brainAsked: e.speech_fallback == true, recognizer: recognizer,
@@ -558,10 +572,12 @@ public final class ClientSession {
             text = try? await recognizer.transcribe(pcm, locale: locale)
         }
         let heard = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        await MainActor.run { self.finishOnDevice(heard, after: e) }
+        await MainActor.run { self.finishOnDevice(heard, after: e, id: id) }
     }
 
-    func finishOnDevice(_ text: String, after e: ErrorEvent) {
+    func finishOnDevice(_ text: String, after e: ErrorEvent, id: String) {
+        guard !stopped, fallbackInProgress, fallbackAudioID == id else { return }
+        invalidateFallback()
         guard !text.isEmpty else {
             overlay?.model.showError(CompanionNotice.error(code: e.code, message: e.message).short)
             events.error(e)
@@ -574,22 +590,43 @@ public final class ClientSession {
             saidOnDeviceNotice = true
             overlay?.model.say(SpeechFallback.notice)
         }
-        resumeInput()
         send(EventType.inputTextAppend, InputTextAppend(text: text, spoken: true))
     }
 
     /// Push to talk pressed (not Live, which streams continuously).
     public func beginTalk() {
+        invalidateFallback()
+        let id = UUID().uuidString
+        activeTalkID = id
+        fallbackAudioID = id
+        overlay?.model.clearTranscriptPreview()
         talk.begin(keeping: config.onDeviceSpeech != nil)
+        talkPreview.start(config.onDeviceSpeech, locale: config.speechLocale) { [weak self] text in
+            self?.overlay?.model.transcriptPreview(text)
+        }
+    }
+
+    /// Abandon the recording without submitting it.
+    public func cancelTalk() {
+        activeTalkID = nil
+        invalidateFallback()
+        overlay?.model.clearTranscriptPreview()
+        talk.end()
+        _ = talk.take()
+        talkPreview.stop()
     }
 
     /// Push to talk released. Carries the pointer at that moment, so a spoken
     /// "click" (an instant command) lands where the user points. Typed text
     /// carries none: the pointer is then on the popover, not on the app.
     public func endAudio() {
+        guard !stopped, let id = activeTalkID else { cancelTalk(); return }
+        activeTalkID = nil
         talk.end()
+        talkPreview.stop()
+        overlay?.model.clearTranscriptPreview()
         let p = Displays.pointer
-        send(EventType.inputAudioEnd, ["pointer": ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded())])
+        send(EventType.inputAudioEnd, AudioEnd(pointer: ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded()), audio_id: id))
     }
 
     public func taskAction(_ type: String, id: String) { send(type, ["task_id": id]) }
@@ -635,12 +672,16 @@ public final class ClientSession {
     /// Start the always-on live session (voice + screen). Audio then goes to
     /// the live model continuously via `sendAudio`; no `endAudio` needed.
     public func startLive(provider: String? = nil) {
+        livePreviewsWanted = true
+        invalidateFallback()
         stopped = false
         tap?.resetKillSwitch()
         send(EventType.liveStart, LiveStart(provider: provider, speak: speakLive))
     }
 
     public func stopLive() {
+        livePreviewsWanted = false
+        overlay?.model.clearTranscriptPreview()
         send(EventType.liveStop, [String: String]())
         voice.flush()
     }
@@ -952,14 +993,25 @@ public final class ClientSession {
         case EventType.liveState:
             if let l = try? env.payload(LiveState.self) {
                 live = l.on ? l : nil
-                if !l.on { voice.flush() }
+                if !l.on {
+                    livePreviewsWanted = false
+                    overlay?.model.clearTranscriptPreview()
+                    voice.flush()
+                }
                 overlay?.model.set(state: l.on && config.sendsMicrophone ? .listening : .idle)
                 if let e = l.error { overlay?.model.showError(e) }
                 events.liveState(l)
             }
         case EventType.liveTranscript:
             if let t = try? env.payload(LiveTranscript.self) {
-                if t.role == "user" { overlay?.model.transcript(t.text) } else { overlay?.model.say(t.text) }
+                if t.role == "user" {
+                    if t.preview == true {
+                        guard livePreviewsWanted else { return }
+                        overlay?.model.transcriptPreview(t.text)
+                    } else {
+                        overlay?.model.transcript(t.text)
+                    }
+                } else { overlay?.model.say(t.text) }
                 events.liveTranscript(t)
             }
         case EventType.liveActivity:
@@ -972,12 +1024,18 @@ public final class ClientSession {
             if let c = try? env.payload(ClockReport.self) { events.clock(c) }
         case EventType.error:
             if let e = try? env.payload(ErrorEvent.self) {
-                if e.code == "audio", e.speech_fallback == true, config.onDeviceSpeech != nil {
-                    let pcm = talk.take()
-                    if !pcm.isEmpty {
-                        Task { await self.transcribeOnDevice(pcm, after: e) }
-                        return
+                if e.code == "audio", e.speech_fallback == true {
+                    // Never use a newer utterance for an old or uncorrelated error.
+                    guard !stopped, let id = e.audio_id, id == fallbackAudioID, !fallbackInProgress else { return }
+                    if config.onDeviceSpeech != nil {
+                        let pcm = talk.take()
+                        if !pcm.isEmpty {
+                            fallbackInProgress = true
+                            Task { await self.transcribeOnDevice(pcm, after: e, id: id) }
+                            return
+                        }
                     }
+                    invalidateFallback()
                 }
                 if e.code == "insert" || e.code == "bad_event" { insertPending = false }  // that Insert will not come down
                 // A plain line that fits; the app puts the whole reason in the answer card.
@@ -1363,6 +1421,8 @@ public final class ClientSession {
 
     /// Cancel pending work, release held input, tell the brain.
     func halt(nack scope: NackScope?) {
+        invalidateFallback()
+        if scope == .escape { cancelTalk(); overlay?.model.clearTranscriptPreview() }
         let interruptPlan = scope == .userInput && config.interruptsOnInput && planning && !takeoverPending
         planning = false
         overlay?.model.cancelPreview()  // nothing previewed runs after a stop

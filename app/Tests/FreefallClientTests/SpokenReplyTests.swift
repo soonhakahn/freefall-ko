@@ -20,8 +20,11 @@ import Testing
             var finished = false
             synth.write(u) { buffer in
                 guard !finished else { return }
-                guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
-                    finished = true  // an empty buffer marks the end
+                // AVSpeechSynthesizer terminates with an empty buffer on some
+                // macOS versions and a one-frame sentinel on others (macOS 27).
+                guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 1 else {
+                    finished = true
+                    file = nil  // finalize the WAV header before the caller can read it
                     done.resume()
                     return
                 }

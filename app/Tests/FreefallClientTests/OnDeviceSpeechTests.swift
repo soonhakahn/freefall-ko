@@ -88,9 +88,9 @@ final class FakeRecognizer: OnDeviceRecognizer {
         return (s, { sent }, { errors })
     }
 
-    func audioError(_ s: ClientSession, fallback: Bool?) {
+    func audioError(_ s: ClientSession, fallback: Bool?, id: String? = nil) {
         var data: JSONValue = ["code": .string("audio"), "message": .string("No key for OpenAI speech. See Settings.")]
-        if let fallback { data = ["code": .string("audio"), "message": data["message"]!, "speech_fallback": .bool(fallback)] }
+        if let fallback { data = ["code": .string("audio"), "message": data["message"]!, "speech_fallback": .bool(fallback), "audio_id": .string(id ?? s.fallbackAudioID ?? "")] }
         s.handle(Envelope(type: EventType.error, ts: 0, data: data))
     }
 
@@ -155,5 +155,51 @@ final class FakeRecognizer: OnDeviceRecognizer {
         s.endAudio()
         s.sendAudio(PCMChunker.littleEndian([8]), seq: 4)  // after release (Live streams this way): not kept
         #expect(s.talkPCM == PCMChunker.littleEndian([7]))
+    }
+}
+extension OnDeviceSpeechTests {
+    @Test func staleAndUnidentifiedErrorsCannotConsumeNewAudio() async throws {
+        let r = FakeRecognizer()
+        let (s, sent, _) = session(r)
+        talk(s)
+        let old = try #require(s.fallbackAudioID)
+        s.beginTalk()
+        let pcm = PCMChunker.littleEndian([77])
+        s.sendAudio(pcm, seq: 3)
+        let current = try #require(s.fallbackAudioID)
+        #expect(old != current)
+        audioError(s, fallback: true, id: old)
+        let missing = ErrorEvent(code: "audio", message: "old", speech_fallback: true)
+        s.handle(Envelope(type: EventType.error, ts: 0, data: try JSONValue.from(missing)))
+        #expect(s.talkPCM == pcm)
+        #expect(r.heard.isEmpty)
+        s.endAudio()
+        audioError(s, fallback: true, id: current)
+        try await waitFor { sent().contains { $0.type == EventType.inputTextAppend } }
+        #expect(r.heard == [pcm])
+    }
+    @Test func lateFallbackResultCannotRestartAfterStopCloseOrNewInput() throws {
+        for action in 0..<3 {
+            let (s, sent, _) = session(FakeRecognizer())
+            talk(s)
+            let id = try #require(s.fallbackAudioID)
+            s.fallbackInProgress = true
+            if action == 0 { s.userStop() }
+            if action == 1 { s.close() }
+            if action == 2 { s.resumeInput(); s.beginTalk() }
+            s.finishOnDevice("open safari", after: ErrorEvent(code: "audio", message: "old"), id: id)
+            #expect(!sent().contains { $0.type == EventType.inputTextAppend })
+            if action != 2 { #expect(s.stopped) }
+        }
+    }
+    @Test func clearingPreviewDoesNotEraseAConfirmedBubble() {
+        let model = BuddyModel()
+        model.transcriptPreview("미확정")
+        model.clearTranscriptPreview()
+        #expect(model.bubble == nil)
+        model.transcriptPreview("미확정")
+        model.transcript("확정")
+        model.clearTranscriptPreview()
+        #expect(model.bubble?.text == "확정")
     }
 }

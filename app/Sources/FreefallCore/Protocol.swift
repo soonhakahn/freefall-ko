@@ -234,6 +234,7 @@ public struct LiveTranscript: Codable, Equatable, Sendable {
     public var role: String  // user | agent
     public var text: String
     public var final: Bool?
+    public var preview: Bool?
 }
 
 public struct LiveActivity: Codable, Equatable, Sendable {
@@ -694,11 +695,13 @@ public struct ErrorEvent: Codable, Equatable, Sendable {
     /// Push to talk only: the brain could not transcribe the recording, so the
     /// app may transcribe its own copy on device (docs/PROTOCOL.md).
     public var speech_fallback: Bool?
+    public var audio_id: String?
 
-    public init(code: String, message: String, speech_fallback: Bool? = nil) {
+    public init(code: String, message: String, speech_fallback: Bool? = nil, audio_id: String? = nil) {
         self.code = code
         self.message = message
         self.speech_fallback = speech_fallback
+        self.audio_id = audio_id
     }
 }
 

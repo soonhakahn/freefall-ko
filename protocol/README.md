@@ -85,3 +85,13 @@ confirmation and client acknowledgment. An unresolved step passes the
 original request and progress to the configured planner. A denial, a stop
 or an uncertain acknowledgment ends the run. Guide never acts. Clients
 without this capability keep the ordinary task flow.
+
+## Push-to-talk fallback identity
+
+A client may include a unique `audio_id` (1–64 characters) in each
+`input.audio.end`. The brain echoes it on an audio transcription error.
+When `speech_fallback` is true, a client must only use the saved recording
+whose ID matches the error. An absent or stale ID must not consume a newer
+recording. Stop, close, or a new input invalidates an in-flight local result.
+Older clients can omit the ID; newer clients fail closed with older brains
+that do not echo an ID instead of guessing which recording failed.

@@ -239,7 +239,7 @@ public enum Disclosure {
     /// Push to talk's last speech path (FreefallClient/OnDeviceSpeech.swift),
     /// shown under the first-run text: it sends nothing, so it adds no company.
     public static let onDeviceSpeech =
-        "If your speech setting cannot turn a push to talk into text, Apple's speech recognition does it on this Mac. Nothing is sent for that."
+        "말하는 동안의 미리보기는 음성 인식이 이미 허용되고 지원될 때 Apple의 온디바이스 인식을 사용합니다. 설정한 음성 인식이 실패하면 이 Mac에서 다시 시도할 수 있습니다. 이 온디바이스 처리에 음성을 전송하지는 않습니다."
 
     /// Who receives per-app notes: the planner only (they go into its prompt),
     /// named as in `recipients`; for the Local model, its server when that is

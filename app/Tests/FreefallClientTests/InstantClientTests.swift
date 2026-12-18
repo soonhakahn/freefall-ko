@@ -53,6 +53,16 @@ import Testing
         #expect(e.lastPID == 4242 && opens.calls.first?.1 == false)
     }
 
+    @Test func unicodeQueryIsEncodedBeforeOpening() throws {
+        let opens = Opens()
+        let e = executor(.background, opens: opens)
+        let expected = try #require(URL(string: "https://example.com/search?q=%ED%95%9C%EA%B8%80+1"))
+        #expect(e.execute(.open(target: "https://example.com/search?q=한글+1"), mapping: nil).ok)
+        #expect(opens.calls.first?.0 == .link(url: expected, browser: nil))
+        #expect(e.execute(.open(target: "https://example.com/?q=한글%ZZ"), mapping: nil).error == "open_invalid_url")
+        #expect(opens.calls.count == 1)
+    }
+
     @Test func privateLinksRequireTheBoundBrowser() throws {
         let opens = Opens()
         let e = executor(.drive, target: "Test Browser", opens: opens)
@@ -138,12 +148,27 @@ import Testing
         #expect(e.lastPID == nil)
         #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
         #expect(e.lastPID == 4242 && e.targetPID(at: nil) == 4242)
-        // A folder opens in Finder and names no app to type into.
+        // Finder may have another key window; require a visible target.
         #expect(e.execute(.open(target: "downloads"), mapping: nil).ok)
-        #expect(e.lastPID == 4242)
-        // An app that is not running yet (still launching) changes nothing.
+        #expect(e.lastPID == nil && e.targetPID(at: nil) == nil)
+        // A missing process must not reuse an earlier or frontmost app.
         e.runningPID = { _ in nil }
-        #expect(e.execute(.open(target: "Safari"), mapping: nil).ok && e.lastPID == 4242)
+        #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
+        #expect(e.lastPID == nil && e.targetPID(at: nil) == nil)
+        #expect(e.execute(.open(target: "downloads"), mapping: nil).ok)
+        #expect(e.lastPID == nil && e.targetPID(at: nil) == nil)
+        #expect(e.execute(.open(target: "downloads"), mapping: nil).ok)
+        #expect(e.lastPID == nil && e.targetPID(at: nil) == nil)
+        // A draft may not be the mail client key window either.
+        e.defaultHandler = { _ in URL(fileURLWithPath: "/Applications/Mail.app") }
+        e.runningPID = { _ in 6161 }
+        #expect(e.execute(.open(target: "mailto:a@example.org"), mapping: nil).ok)
+        #expect(e.lastPID == nil && e.targetPID(at: nil) == nil)
+        // A timeout can still launch the app: do not keep the old target.
+        #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
+        e.performOpen = { _, _ in "open_timeout" }
+        #expect(e.execute(.open(target: "Safari"), mapping: nil).error == "open_timeout")
+        #expect(e.lastPID == nil && e.targetPID(at: nil) == nil)
         // Dry-run and drive never retarget this way.
         for mode in [InputMode.dryRun, .drive] {
             let other = executor(mode, opens: opens)

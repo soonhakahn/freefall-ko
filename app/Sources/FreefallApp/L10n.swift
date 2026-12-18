@@ -165,6 +165,10 @@ enum L10n {
     // MARK: - Tables (English key: 한국어 / 日本語 / 中文)
 
     private static let ko: [String: String] = [
+        "Finish signing in on the page Codex opened in your browser.": "브라우저에서 Codex가 연 페이지에서 로그인을 완료하세요.",
+        "No page opened? Open the sign-in page": "페이지가 열리지 않았나요? 로그인 페이지 열기",
+        "Sign in with ChatGPT": "ChatGPT로 로그인",
+        "Runs codex login for you, then switches Freefall to your ChatGPT plan. Codex opens its sign-in page and keeps its own sign-in; Freefall never sees it.": "Codex 로그인을 실행한 뒤 Freefall을 ChatGPT 요금제로 전환합니다. Codex가 로그인 페이지를 열고 로그인 상태를 자체적으로 유지하며, Freefall은 이를 볼 수 없습니다.",
         "System & App Protection Override": "시스템 및 앱 보호 기능 오버라이드",
         "Off: Freefall asks only before quitting an app or closing a window or tab.": "끔: Freefall은 앱을 종료하거나 윈도우 또는 탭을 닫기 전에만 묻습니다.",
         "On this macOS, Accessibility for apps like Freefall is called System & App Protection Override. You can choose only the apps Freefall may control (Ask First or At Any Time) instead of Bypass System Protections.": "이 macOS에서 Freefall 같은 앱의 손쉬운 사용 권한은 시스템 및 앱 보호 기능 오버라이드라고 합니다. 시스템 보호 우회 대신 Freefall이 제어할 앱만 선택할 수 있습니다(먼저 묻기 또는 언제든지).",
@@ -174,6 +178,8 @@ enum L10n {
         "Already on for Freefall in System Settings? macOS can keep the entry of an older copy after an update or a rebuild. In Screen Recording and Accessibility, select Freefall, remove it with -, add this copy with +, then quit and reopen Freefall.": "시스템 설정에서 Freefall이 이미 켜져 있나요? 업데이트나 재빌드 후 macOS에 이전 복사본이 남아 있을 수 있습니다. 화면 기록과 손쉬운 사용에서 Freefall을 선택해 -로 제거하고 +로 이 복사본을 추가한 다음 Freefall을 종료하고 다시 여세요.",
         "Already on for Freefall in System Settings? macOS can keep the entry of an older copy after an update or a rebuild. In Screen Recording and System & App Protection Override, select Freefall, remove it with -, add this copy with +, then quit and reopen Freefall.": "시스템 설정에서 Freefall이 이미 켜져 있나요? 업데이트나 재빌드 후 macOS에 이전 복사본이 남아 있을 수 있습니다. 화면 기록과 시스템 및 앱 보호 기능 오버라이드에서 Freefall을 선택해 -로 제거하고 +로 이 복사본을 추가한 다음 Freefall을 종료하고 다시 여세요.",
         "Copy a report": "보고서 복사",
+        "Something not working?": "문제가 있나요?",
+        "{1} is picked below, in Speech recognition. Live mode stays off while it is, even with this switch off.": "아래 음성 인식에서 {1}이(가) 선택되어 있습니다. 이 스위치를 꺼도 선택된 동안 Live 모드는 꺼진 상태로 유지됩니다.",
         "Copies the app and macOS versions, mode, model name, which permissions are on, whether a key is saved, the last task's state, and error lines from the brain logs, for a GitHub issue. No keys, no request text and nothing seen on screen.": "GitHub 이슈용으로 앱과 macOS 버전, 모드, 모델 이름, 켜진 권한, 키 저장 여부, 마지막 작업 상태와 브레인 로그의 오류 줄을 복사합니다. 키, 요청 텍스트, 화면 내용은 포함하지 않습니다.",
         "Codex is on this Mac but not signed in with ChatGPT. Sign in to use your ChatGPT plan, with no API key.": "Codex가 이 Mac에 있지만 ChatGPT에 로그인되어 있지 않습니다. API 키 없이 ChatGPT 요금제를 사용하려면 로그인하세요.",
         " and ": " 및 ",

@@ -37,7 +37,7 @@ struct ModeSegments: View {
     @Environment(\.uiLanguage) private var lang
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(InputMode.allCases, id: \.self) { m in
+            ForEach([InputMode.background], id: \.self) { m in
                 let disabled = m == .drive && !driveAllowed
                 Button { if !disabled { mode = m } } label: {
                     Text(m.title(lang))

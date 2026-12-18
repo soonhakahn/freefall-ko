@@ -90,7 +90,6 @@ extension OnboardingView {
 
     @ViewBuilder var agentStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            firstLookSection
             signedInSection
             manualSection
             if state.provider == "Demo" {

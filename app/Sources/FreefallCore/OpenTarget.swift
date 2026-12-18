@@ -24,10 +24,14 @@ public enum OpenTarget: Equatable, Sendable {
         guard text.range(of: #"^[a-zA-Z][a-zA-Z0-9+.-]*:"#, options: .regularExpression) != nil else { return nil }
         let scheme = text.prefix { $0 != ":" }.lowercased()
         guard ["http", "https", "mailto"].contains(scheme) else { throw LinkError.scheme }
-        guard text.count <= 200, !text.contains("\\"),
+        guard text.count <= 200 else { throw LinkError.invalid }
+        // Encode Unicode before strict parsing.
+        let encodedText = text.utf8.map { $0 < 128 ? String(UnicodeScalar($0)) : String(format: "%%%02X", $0) }.joined()
+
+        guard !text.contains("\\"),
               let decoded = text.removingPercentEncoding,
               decoded.rangeOfCharacter(from: .controlCharacters) == nil,
-              let url = URL(string: text, encodingInvalidCharacters: false),
+              let url = URL(string: encodedText, encodingInvalidCharacters: false),
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.user == nil, parts.password == nil else { throw LinkError.invalid }
         if scheme == "mailto" {

@@ -467,7 +467,7 @@ final class AppState: ObservableObject {
         } else {
             companion = CompanionSettings.load(from: d)
         }
-        mode = InputMode(rawValue: d.string(forKey: "mode") ?? "") ?? .background
+        mode = .background
         uiLanguage = L10n.language(from: d.string(forKey: L10n.storageKey))
         brainURL = d.string(forKey: "brainURL") ?? Freefall.defaultBrainURL
         if let saved = d.string(forKey: "provider") {
@@ -950,6 +950,7 @@ final class AppState: ObservableObject {
             cfg = Self.withoutCapture(cfg, drawOnScreen: !quietSessions)
         }
         let s = ClientSession(config: cfg, overlay: overlay)
+        if live { s.useLiveVoicePlayer((mic as? MicStreamer)?.liveVoicePlayer()) }
         wire(s)
         status = .connecting
         session = s
@@ -1335,11 +1336,14 @@ final class AppState: ObservableObject {
         if listening { stopListening() }
         mic.deviceID = chosenMicrophone
         beginAudioCapture(requiresLive: true)
+        (mic as? MicStreamer)?.useVoiceProcessing = true
         do { try mic.start() } catch {
             endAudioCapture()
+            (mic as? MicStreamer)?.useVoiceProcessing = false
             overlay.model.showError("Microphone unavailable")
             return
         }
+        session?.useLiveVoicePlayer((mic as? MicStreamer)?.liveVoicePlayer())
         live = true
         liveDetail = t("Starting")
         if let session, status == .connected { session.startLive(provider: LiveProviders.forApp(liveProvider)) } else if status != .connecting { connect() }
@@ -1350,7 +1354,9 @@ final class AppState: ObservableObject {
         guard live else { return }
         live = false
         liveDetail = nil
+        session?.useLiveVoicePlayer(nil)
         mic.stop()
+        (mic as? MicStreamer)?.useVoiceProcessing = false
         endAudioCapture()
         if notify { session?.stopLive() }
         overlay.model.setMicLevel(0)
@@ -1378,6 +1384,7 @@ final class AppState: ObservableObject {
             overlay.model.set(state: .listening)
         } catch {
             endAudioCapture()
+            session?.cancelTalk()
             overlay.model.showError("Microphone unavailable")
         }
     }

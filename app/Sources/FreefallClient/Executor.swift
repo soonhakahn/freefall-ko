@@ -69,6 +69,7 @@ public final class Executor {
     let ownPID = ProcessInfo.processInfo.processIdentifier
     /// Where the last pid-targeted command went (keyboard follows the last click).
     public private(set) var lastPID: pid_t?
+    private var suppressFrontmostFallback = false
     /// Background mode tries AX before events. Off = always CGEventPostToPid.
     public var preferAX = true
     /// OS events actually posted (not planned), for proofs and tests.
@@ -234,6 +235,7 @@ public final class Executor {
         }
         if let p = point, let pid = Apps.pidAt(p, excluding: [ownPID]) { return pid }
         if let last = lastPID { return last }
+        if suppressFrontmostFallback { return nil }
         if let f = Apps.frontmost?.processIdentifier, f != ownPID { return f }
         return nil
     }
@@ -424,6 +426,7 @@ public final class Executor {
             return fail("target_changed")
         }
         lastPID = pid
+        suppressFrontmostFallback = false
         if let selection, case .type(let text) = cmd {
             return replaceSelection(selection, text: text, pid: pid, requested: nil, planned: planned)
         }
@@ -790,6 +793,15 @@ public final class Executor {
         if mode == .dryRun {
             return ExecOutcome(ok: true, via: "dry-run", postedAt: clock.now(), observed: ["open": kind])
         }
+        if mode == .background {
+            if !held.isEmpty {
+                releaseAll()
+                return fail("target_changed")
+            }
+            // An open may time out after launching. Never reuse the previous target.
+            lastPID = nil
+            suppressFrontmostFallback = true
+        }
         let t = clock.now()
         if let err = performOpen(target, mode == .drive) { return fail(err) }
         // Background opens without bringing the app forward, so nothing says
@@ -797,15 +809,17 @@ public final class Executor {
         // "Safari"` came back as no_target_app, or went to the app used before.
         // The app just opened is now the one that receives pointless commands
         // (keys, typing) until a click names another.
-        if mode == .background, held.isEmpty {
+        if mode == .background {
             switch target {
             case .app(let path):
-                if let pid = runningPID(path) { lastPID = pid }
+                lastPID = runningPID(path)
             case .link(let url, let browser):
                 // A following key must not go to the app used before the link.
-                lastPID = (browser ?? defaultHandler(url)).flatMap { runningPID($0.path) }
-            case .folder: break
+                lastPID = url.scheme?.lowercased() == "mailto" ? nil : (browser ?? defaultHandler(url)).flatMap { runningPID($0.path) }
+            // Finder may have another key window. Require a visible target before keys.
+            case .folder: lastPID = nil
             }
+            suppressFrontmostFallback = lastPID == nil
         }
         var observed = ["open": kind]
         if mode == .drive, case .app(let path) = target, let pid = runningPID(path),

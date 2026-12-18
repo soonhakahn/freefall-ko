@@ -235,6 +235,7 @@ def test_server_events_become_live_events():
     kinds = [e.kind for e in evs]
     assert kinds == [
         "activity",
+        "transcript_preview",
         "transcript_in",
         "transcript_in",
         "activity",
@@ -247,14 +248,13 @@ def test_server_events_become_live_events():
         "error",
         "closed",
     ]
-    assert evs[0].active and not evs[3].active
-    assert evs[1].text == " Open Safari"  # interim text is skipped
-    # The final transcript is the whole utterance, before the end of speech.
-    assert evs[2].final and evs[2].text == " Open Safari"
-    assert evs[6].call_id == "c1" and evs[6].args == {"lines": ['click @"Safari"']}
-    assert evs[7].args == {"target": "field"}  # string arguments are parsed
-    assert "RESOURCE_EXHAUSTED" in evs[10].text and KEY not in evs[10].text
-
+    assert evs[0].active and not evs[4].active
+    assert evs[1].text == "Op" and not evs[1].final
+    assert evs[2].text == " Open Safari"
+    assert evs[3].final and evs[3].text == " Open Safari"
+    assert evs[7].call_id == "c1" and evs[7].args == {"lines": ['click @"Safari"']}
+    assert evs[8].args == {"target": "field"}
+    assert "RESOURCE_EXHAUSTED" in evs[11].text and KEY not in evs[11].text
 
 def test_tool_results_and_text_turns():
     async def run():
@@ -601,3 +601,64 @@ def test_gemini_live_1_keeps_the_servers_own_interrupts():
     live1, _ = backend(sock, model="gemini-live-1")
     duplex, _ = backend(FakeSocket())
     assert duplex.full_duplex is True and live1.full_duplex is False
+
+
+def test_interim_preview_ignores_late_and_reused_ids():
+    b, _ = backend(FakeSocket([]))
+    sources = {}
+    start = {"event_type": "output.transcript.start", "transcript_id": "u1", "source": "user"}
+    interim = {"event_type": "output.transcript.delta", "transcript_id": "u1", "source": "user", "transcription_type": "interim", "text": "new"}
+    b._map(start, sources)
+    b._map({"event_type": "output.transcript.delta", "transcript_id": "u1", "text": "old"}, sources)
+    assert b._map({**interim, "source": "model"}, sources) == []
+    b._map(start, sources)  # a missing stop must not leak old text into the next utterance
+    preview = b._map(interim, sources)
+    assert len(preview) == 1 and preview[0].kind == "transcript_preview" and preview[0].text == "new"
+    b._map({"event_type": "output.transcript.stop", "transcript_id": "u1"}, sources)
+    assert b._map(interim, sources) == []
+
+
+
+def test_late_committed_delta_does_not_reopen_stopped_transcript():
+    b, _ = backend(FakeSocket([]))
+    sources = {}
+    start = {"event_type": "output.transcript.start", "transcript_id": "u1", "source": "user"}
+    delta = {"event_type": "output.transcript.delta", "transcript_id": "u1", "source": "user", "text": "first"}
+    b._map(start, sources)
+    assert b._map(delta, sources)[0].text == "first"
+    final = b._map({"event_type": "output.transcript.stop", "transcript_id": "u1"}, sources)
+    assert final[0].final and final[0].text == "first"
+    assert b._map(delta, sources) == []
+    assert b._map({**delta, "source": ""}, sources) == []
+    assert "u1" not in b._said
+    b._map(start, sources)
+    assert b._map({**delta, "text": "fresh"}, sources)[0].text == "fresh"
+
+def test_late_or_wrong_source_stop_does_not_end_active_transcript():
+    b, _ = backend(FakeSocket([]))
+    sources = {}
+    start = {"event_type": "output.transcript.start", "transcript_id": "u1", "source": "user"}
+    b._map(start, sources)
+    b._map({"event_type": "output.transcript.delta", "transcript_id": "u1", "text": "first"}, sources)
+    b._map({"event_type": "output.transcript.stop", "transcript_id": "u1"}, sources)
+    b._map({**start, "transcript_id": "u2"}, sources)
+    b._map({"event_type": "output.transcript.delta", "transcript_id": "u2", "text": "second"}, sources)
+    assert b._map({"event_type": "output.transcript.stop", "transcript_id": "u1", "source": "user"}, sources) == []
+    assert b._map({"event_type": "output.transcript.stop", "transcript_id": "u2", "source": "model"}, sources) == []
+    assert sources["u2"] == "user"
+    final = b._map({"event_type": "output.transcript.stop", "transcript_id": "u2"}, sources)
+    assert final[0].final and final[0].text == "second"
+    assert b._map({"event_type": "output.transcript.stop", "transcript_id": "obsolete"}, sources) == []
+
+def test_new_user_start_supersedes_unfinished_old_user_transcript():
+    b, _ = backend(FakeSocket([]))
+    sources = {}
+    start = {"event_type": "output.transcript.start", "source": "user"}
+    b._map({**start, "transcript_id": "old"}, sources)
+    b._map({"event_type": "output.transcript.delta", "transcript_id": "old", "text": "old text"}, sources)
+    b._map({**start, "transcript_id": "new"}, sources)
+    assert b._map({"event_type": "output.transcript.delta", "transcript_id": "old", "text": "late"}, sources) == []
+    assert b._map({"event_type": "output.transcript.stop", "transcript_id": "old"}, sources) == []
+    b._map({"event_type": "output.transcript.delta", "transcript_id": "new", "text": "new text"}, sources)
+    final = b._map({"event_type": "output.transcript.stop", "transcript_id": "new"}, sources)
+    assert final[0].final and final[0].text == "new text"

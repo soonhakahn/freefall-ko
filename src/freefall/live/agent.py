@@ -485,6 +485,8 @@ class LiveAgent:
                 if task is not None and not task.done():
                     self._cancelled_calls.add(cid_str)
                     task.cancel()
+        elif ev.kind == "transcript_preview":
+            await s.emit("live.transcript", role="user", text=ev.text[-400:], final=False, preview=True)
         elif ev.kind == "transcript_in":
             self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
             self.trace.append({"t": round(s.clock.now(), 3), "user": self.user_text[-200:]})

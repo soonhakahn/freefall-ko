@@ -640,7 +640,10 @@ class Session:
         tags dropped, a stop word stops, anything else is the user's task)."""
         await self.listen(b"", transcript=text)
 
-    async def listen(self, pcm, early=None, transcript: str | None = None):
+    async def listen(self, pcm, early=None, transcript: str | None = None, audio_id: str | None = None):
+        async def audio_error(short, detail, fallback=False):
+            await self.audio_error(short, detail, fallback=fallback, audio_id=audio_id)
+
         try:
             failure = None
             text = transcript
@@ -669,7 +672,7 @@ class Session:
             if not self.guard_tripped():
                 await self.start(text, user=True)  # spoken by the user
         except MissingSTTKey as exc:
-            await self.audio_error(
+            await audio_error(
                 _fit(
                     f"No key for {exc.vendor_label} speech. See Settings.",
                     f"No {exc.vendor_label} speech key. See Settings.",
@@ -681,7 +684,7 @@ class Session:
             )
         except SpeechOff:
             # public #1220: a local planner sends no voice to a hosted service.
-            await self.audio_error(
+            await audio_error(
                 _fit("Pick a speech model in Settings > Voice.", "Voice is off. See Settings."),
                 "Your model runs on this computer, so push to talk does not send your voice to a hosted "
                 "speech service. Pick a speech model on this computer in Settings > Voice, or set stt to "
@@ -690,26 +693,26 @@ class Session:
             )
         except AudioTooLong as exc:
             # DeepSeek takes 120 s at most: say so instead of failing silently.
-            await self.audio_error(
+            await audio_error(
                 f"Too long ({math.ceil(exc.seconds)} s). Say it in parts.",
                 f"That was {math.ceil(exc.seconds)} s of speech; {exc.vendor_label} transcribes at most "
                 f"{exc.limit_s:.0f} s at a time. Nothing was sent. Say it in shorter parts, or type it.",
             )
         except LocalSpeechError as exc:
-            await self.audio_error(_fit(str(exc), "Speech model not ready. See Settings."), exc.detail, fallback=True)
+            await audio_error(_fit(str(exc), "Speech model not ready. See Settings."), exc.detail, fallback=True)
         except MissingKey as exc:
             # Speech was recognized; the model has no key. Same code and words
             # as a typed request, so the app can send the user to Settings.
             self.last_error = str(exc)
             await self.emit("error", code="missing_key", message=str(exc))
         except Exception as exc:
-            await self.audio_error(
+            await audio_error(
                 failure or _transcription_error(self.cfg.stt, exc),
                 f"{type(exc).__name__}: {exc}"[:300],
                 fallback=failure is None,  # only when transcription itself failed
             )
 
-    async def audio_error(self, short: str, detail: str, fallback: bool = False) -> None:
+    async def audio_error(self, short: str, detail: str, fallback: bool = False, audio_id: str | None = None) -> None:
         """A push-to-talk failure: `short` is the whole line the app's overlay
         shows (at most OVERLAY_CHARS), `detail` the reason, kept for brain.log.
         `fallback`: this computer's speech-to-text could not transcribe the
@@ -717,7 +720,10 @@ class Session:
         (`speech_fallback`, Apple's on-device speech on macOS)."""
         self.last_error = detail
         log(f"push to talk: {short} {redact(detail)}" if detail != short else f"push to talk: {short}")
-        await self.emit("error", code="audio", message=short, **({"speech_fallback": True} if fallback else {}))
+        extra = {"speech_fallback": True} if fallback else {}
+        if audio_id is not None:
+            extra["audio_id"] = audio_id
+        await self.emit("error", code="audio", message=short, **extra)
 
     async def receive(self, msg):
         if isinstance(msg, bytes):
@@ -781,7 +787,9 @@ class Session:
                 # were released (instant commands).
                 self.request_pointer = _point(d.get("pointer"))
                 early, self.early = self.early, None
-                self.transcription = asyncio.create_task(self.listen(bytes(self.audio), early))
+                raw_id = d.get("audio_id")
+                audio_id = raw_id if isinstance(raw_id, str) and 0 < len(raw_id) <= 64 else None
+                self.transcription = asyncio.create_task(self.listen(bytes(self.audio), early, audio_id=audio_id))
                 self.audio.clear()
             case "input.text.append":
                 replay = d.get("replay", False)

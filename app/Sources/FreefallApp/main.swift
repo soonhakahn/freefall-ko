@@ -45,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         updateItem.target = updates
         updateItem.action = #selector(UpdateController.menuAction)
         updateItem.title = updates?.menuTitle ?? state.t("Check for Updates…")
+        // The language observer rebuilds the menu. AppKit allows only one owner per item.
+        updateItem.menu?.removeItem(updateItem)
         appMenu.addItem(updateItem)
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: state.t("Quit Freefall"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

@@ -1407,3 +1407,20 @@ def test_live_start_error_hides_proxy_passwords_with_slash_or_at(monkeypatch, ca
     for text in (shown, log):
         assert "InvalidProxy" in text and "127.0.0.1:9" in text
         assert "Pr0xy" not in text and "S3cret" not in text, text
+
+def test_live_preview_is_display_only():
+    async def run():
+        s = Session(Config(provider="fake:scripted", decider="local", grounder=""), ws=AsyncMock())
+        agent = LiveAgent(s, FakeLiveBackend(), None, None)
+        await agent._on_event(LiveEvent("transcript_preview", text="stop"))
+        assert agent.user_text == ""
+        assert not agent.heard_stop
+        assert not [entry for entry in agent.trace if "user" in entry]
+        await agent._on_event(LiveEvent("transcript_in", text="open", final=True))
+        events = [json.loads(c.args[0]) for c in s.ws.send.await_args_list]
+        await s.close()
+        return agent, events
+    agent, events = asyncio.run(run())
+    assert agent.user_text == "open"
+    assert [e["type"] for e in events] == ["live.transcript", "live.transcript"]
+    assert [e["data"] for e in events] == [{"role": "user", "text": "stop", "final": False, "preview": True}, {"role": "user", "text": "open", "final": True}]

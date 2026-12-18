@@ -155,6 +155,13 @@ public final class MicStreamer: MicrophoneStreaming {
     public private(set) var running = false
     /// Core Audio device to open; nil = the system default input.
     public var deviceID: UInt32?
+    public var useVoiceProcessing = false
+    private var voiceProcessingActive = false
+    private lazy var sharedVoicePlayer = VoicePlayer(engine: engine)
+    public func liveVoicePlayer() -> VoicePlayer? {
+        guard voiceProcessingActive, running else { return nil }
+        return sharedVoicePlayer
+    }
 
     public init() {}
 
@@ -163,6 +170,9 @@ public final class MicStreamer: MicrophoneStreaming {
     public func start() throws {
         guard !running else { return }
         let input = engine.inputNode
+        // Live shares this engine with playback so voice processing can cancel echo.
+        try? input.setVoiceProcessingEnabled(useVoiceProcessing)
+        voiceProcessingActive = useVoiceProcessing && input.isVoiceProcessingEnabled
         if var id = deviceID, let unit = input.audioUnit {
             // A device that vanished since Settings listed it: keep the default.
             _ = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
@@ -177,6 +187,17 @@ public final class MicStreamer: MicrophoneStreaming {
             // Left in place, this tap makes the next start install a second
             // one on bus 0, and AVAudioEngine raises an uncaught exception.
             input.removeTap(onBus: 0)
+            engine.stop()
+            if voiceProcessingActive {
+                // Some audio routes cannot initialize voice processing.
+                voiceProcessingActive = false
+                try input.setVoiceProcessingEnabled(false)
+                let requestedVoiceProcessing = useVoiceProcessing
+                useVoiceProcessing = false
+                defer { useVoiceProcessing = requestedVoiceProcessing }
+                try start()
+                return
+            }
             throw error
         }
         running = true

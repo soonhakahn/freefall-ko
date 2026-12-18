@@ -17,6 +17,7 @@ public protocol OnDeviceRecognizer: AnyObject {
     func authorize() async -> Bool
     /// 24 kHz mono PCM16 (what push to talk records) to text, on device.
     func transcribe(_ pcm: Data, locale: Locale) async throws -> String
+    func preview(locale: Locale, onText: @escaping (String) -> Void) -> OnDevicePreview?
 }
 
 public enum SpeechFallback {
@@ -62,7 +63,7 @@ public enum OnDeviceSpeechError: Error, Equatable {
 }
 
 /// The real recognizer. Tests use a fake: nothing here touches the microphone,
-/// and recognition only runs on audio push to talk already recorded.
+/// and recognition runs only on this Mac for push-to-talk preview or fallback.
 public final class AppleOnDeviceSpeech: OnDeviceRecognizer {
     public init() {}
 
@@ -137,5 +138,46 @@ final class Once: @unchecked Sendable {
         if done { return false }
         done = true
         return true
+    }
+}
+
+extension AppleOnDeviceSpeech {
+    static func previewRequest() -> SFSpeechAudioBufferRecognitionRequest {
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.requiresOnDeviceRecognition = true
+        request.shouldReportPartialResults = true
+        return request
+    }
+
+    /// Preview never asks for permission or falls back to Apple's servers.
+    public func preview(locale: Locale, onText: @escaping (String) -> Void) -> OnDevicePreview? {
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized,
+              let recognizer = SFSpeechRecognizer(locale: locale),
+              recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { return nil }
+        return AppleSpeechPreview(recognizer: recognizer, onText: onText)
+    }
+}
+
+private final class AppleSpeechPreview: OnDevicePreview {
+    private let recognizer: SFSpeechRecognizer
+    private let request: SFSpeechAudioBufferRecognitionRequest
+    private var task: SFSpeechRecognitionTask?
+
+    init(recognizer: SFSpeechRecognizer, onText: @escaping (String) -> Void) {
+        self.recognizer = recognizer
+        request = AppleOnDeviceSpeech.previewRequest()
+        task = recognizer.recognitionTask(with: request) { result, _ in
+            if let result { onText(result.bestTranscription.formattedString) }
+        }
+    }
+
+    func append(_ pcm: Data) {
+        if let buffer = AppleOnDeviceSpeech.buffer(pcm) { request.append(buffer) }
+    }
+
+    func cancel() {
+        request.endAudio()
+        task?.cancel()
+        task = nil
     }
 }

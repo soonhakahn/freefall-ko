@@ -187,6 +187,7 @@ class GeminiInteractionsBackend:
     async def connect(self, system: str, tools: Sequence[ToolSpec]) -> None:
         self._system, self._tools = system, tuple(tools)
         self._closed = False
+        self._said.clear()
         await self._open()
         try:
             await self._send(create_event(self.model, system, tools, thinking=self.thinking, voice=self.voice))
@@ -370,14 +371,26 @@ class GeminiInteractionsBackend:
             return []
         if kind == "output.transcript.start":
             tid, src = str(ev.get("transcript_id", "")), ev.get("source", "")
+            if src == "user":
+                # A newer user utterance supersedes any unfinished older one.
+                for old_id, old_src in list(sources.items()):
+                    if old_src == "user":
+                        sources.pop(old_id, None)
+                        self._said.pop(old_id, None)
+                self._said.pop(tid, None)
             sources[tid] = src
             return [LiveEvent("activity", active=True)] if src == "user" else []
         if kind == "output.transcript.delta":
-            if ev.get("transcription_type") == "interim":
-                return []
             tid = str(ev.get("transcript_id", ""))
-            src = ev.get("source") or sources.get(tid, "")
+            # Only an active transcript can supply deltas; late ones must not reopen it.
+            if tid not in sources:
+                return []
+            src = sources[tid]
+            if ev.get("source") and ev["source"] != src:
+                return []
             text = ev.get("text") or ""
+            if ev.get("transcription_type") == "interim":
+                return [LiveEvent("transcript_preview", text=self._said.get(tid, "") + text)] if src == "user" and sources.get(tid) == "user" and text else []
             if not text:
                 return []
             if src == "user":
@@ -386,7 +399,12 @@ class GeminiInteractionsBackend:
             return [LiveEvent("transcript_out", text=text)]
         if kind == "output.transcript.stop":
             tid = str(ev.get("transcript_id", ""))
-            src = sources.pop(tid, ev.get("source", ""))
+            if tid not in sources:
+                return []
+            src = sources[tid]
+            if ev.get("source") and ev["source"] != src:
+                return []
+            sources.pop(tid)
             if src == "user":
                 # The final transcript is the whole utterance, never empty:
                 # the agent replaces what it has with a final one.
