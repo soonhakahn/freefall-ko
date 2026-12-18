@@ -82,6 +82,8 @@ start_fixture() { # status name color x y
   done
   echo "fixture $2 did not start:" >&2
   cat "$1.log" >&2
+  echo "AT-SPI launcher log:" >&2
+  cat "$SCRATCH/atspi.log" >&2
   exit 1
 }
 

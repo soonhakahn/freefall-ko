@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from test_check_msi import pe
 
 SCRIPT = Path("clients/windows/packaging/build-msi.ps1")
 
@@ -18,9 +19,12 @@ def test_msi_uses_literal_checkout_paths(tmp_path, checkout):
     script = root / SCRIPT
     script.parent.mkdir(parents=True)
     shutil.copyfile(Path(__file__).resolve().parents[1] / SCRIPT, script)
+    checker = root / "scripts/ci/check_msi.py"
+    checker.parent.mkdir(parents=True)
+    shutil.copyfile(Path(__file__).resolve().parents[1] / "scripts/ci/check_msi.py", checker)
     exe = root / "clients/target/release/freefall-windows.exe"
     exe.parent.mkdir(parents=True)
-    exe.write_bytes(b"fixture")
+    exe.write_bytes(pe(["kernel32.dll"]))
     stage = script.parent / "out/stage"
     stage.mkdir(parents=True)
     stale = stage / "stale.txt"
@@ -52,4 +56,4 @@ def test_msi_uses_literal_checkout_paths(tmp_path, checkout):
         timeout=30,
     )
     assert not stale.exists()
-    assert (stage / "bin" / exe.name).read_bytes() == b"fixture"
+    assert (stage / "bin" / exe.name).read_bytes() == pe(["kernel32.dll"])
