@@ -266,6 +266,20 @@ class WireSink(Executor):
             return ExecResult(cmd, error="guide_mode: Guide never acts")
         if cmd.verb == "say":
             await s.emit("say", text=cmd.args["text"])
+            # Korean edition: speak replies aloud in normal (push-to-talk)
+            # mode too, not only in Live mode. The Mac app's own voice
+            # toggle stays off by default, so this does not double-speak;
+            # turn off with `tts = false` in freefall.toml.
+            cfg = getattr(s, "cfg", None)
+            if cfg is not None:
+                from ..audio.tts import speak, tts_enabled
+
+                if tts_enabled(cfg):
+                    speak(
+                        cmd.args["text"],
+                        voice=getattr(cfg, "tts_voice", ""),
+                        rate=getattr(cfg, "tts_rate", 0),
+                    )
         if cmd.verb == "task":
             await s.publish_tasks()
         if s.local:
