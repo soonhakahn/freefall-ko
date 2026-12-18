@@ -165,6 +165,17 @@ enum L10n {
     // MARK: - Tables (English key: 한국어 / 日本語 / 中文)
 
     private static let ko: [String: String] = [
+        "System & App Protection Override": "시스템 및 앱 보호 기능 오버라이드",
+        "Off: Freefall asks only before quitting an app or closing a window or tab.": "끔: Freefall은 앱을 종료하거나 윈도우 또는 탭을 닫기 전에만 묻습니다.",
+        "On this macOS, Accessibility for apps like Freefall is called System & App Protection Override. You can choose only the apps Freefall may control (Ask First or At Any Time) instead of Bypass System Protections.": "이 macOS에서 Freefall 같은 앱의 손쉬운 사용 권한은 시스템 및 앱 보호 기능 오버라이드라고 합니다. 시스템 보호 우회 대신 Freefall이 제어할 앱만 선택할 수 있습니다(먼저 묻기 또는 언제든지).",
+        "Already on for Freefall in System Settings? macOS can keep the entry of an older copy after an update or a rebuild. In Screen Recording, select Freefall, remove it with -, add this copy with +, then quit and reopen Freefall.": "시스템 설정에서 Freefall이 이미 켜져 있나요? 업데이트나 재빌드 후 macOS에 이전 복사본이 남아 있을 수 있습니다. 화면 기록에서 Freefall을 선택해 -로 제거하고 +로 이 복사본을 추가한 다음 Freefall을 종료하고 다시 여세요.",
+        "Already on for Freefall in System Settings? macOS can keep the entry of an older copy after an update or a rebuild. In Accessibility, select Freefall, remove it with -, add this copy with +, then quit and reopen Freefall.": "시스템 설정에서 Freefall이 이미 켜져 있나요? 업데이트나 재빌드 후 macOS에 이전 복사본이 남아 있을 수 있습니다. 손쉬운 사용에서 Freefall을 선택해 -로 제거하고 +로 이 복사본을 추가한 다음 Freefall을 종료하고 다시 여세요.",
+        "Already on for Freefall in System Settings? macOS can keep the entry of an older copy after an update or a rebuild. In System & App Protection Override, select Freefall, remove it with -, add this copy with +, then quit and reopen Freefall.": "시스템 설정에서 Freefall이 이미 켜져 있나요? 업데이트나 재빌드 후 macOS에 이전 복사본이 남아 있을 수 있습니다. 시스템 및 앱 보호 기능 오버라이드에서 Freefall을 선택해 -로 제거하고 +로 이 복사본을 추가한 다음 Freefall을 종료하고 다시 여세요.",
+        "Already on for Freefall in System Settings? macOS can keep the entry of an older copy after an update or a rebuild. In Screen Recording and Accessibility, select Freefall, remove it with -, add this copy with +, then quit and reopen Freefall.": "시스템 설정에서 Freefall이 이미 켜져 있나요? 업데이트나 재빌드 후 macOS에 이전 복사본이 남아 있을 수 있습니다. 화면 기록과 손쉬운 사용에서 Freefall을 선택해 -로 제거하고 +로 이 복사본을 추가한 다음 Freefall을 종료하고 다시 여세요.",
+        "Already on for Freefall in System Settings? macOS can keep the entry of an older copy after an update or a rebuild. In Screen Recording and System & App Protection Override, select Freefall, remove it with -, add this copy with +, then quit and reopen Freefall.": "시스템 설정에서 Freefall이 이미 켜져 있나요? 업데이트나 재빌드 후 macOS에 이전 복사본이 남아 있을 수 있습니다. 화면 기록과 시스템 및 앱 보호 기능 오버라이드에서 Freefall을 선택해 -로 제거하고 +로 이 복사본을 추가한 다음 Freefall을 종료하고 다시 여세요.",
+        "Copy a report": "보고서 복사",
+        "Copies the app and macOS versions, mode, model name, which permissions are on, whether a key is saved, the last task's state, and error lines from the brain logs, for a GitHub issue. No keys, no request text and nothing seen on screen.": "GitHub 이슈용으로 앱과 macOS 버전, 모드, 모델 이름, 켜진 권한, 키 저장 여부, 마지막 작업 상태와 브레인 로그의 오류 줄을 복사합니다. 키, 요청 텍스트, 화면 내용은 포함하지 않습니다.",
+        "Codex is on this Mac but not signed in with ChatGPT. Sign in to use your ChatGPT plan, with no API key.": "Codex가 이 Mac에 있지만 ChatGPT에 로그인되어 있지 않습니다. API 키 없이 ChatGPT 요금제를 사용하려면 로그인하세요.",
         " and ": " 및 ",
         " {1} key is already saved.": " {1} 키가 이미 저장되어 있습니다.",
         "%.0f h": "%.0f시간",
@@ -693,6 +704,7 @@ enum L10n {
         "Your screen, voice and app text stay on this Mac": "화면, 음성, 앱 텍스트가 이 Mac을 벗어나지 않습니다",
         "Your speech is turned into text by a Whisper server on this Mac ({1}), never sent to a cloud service. The text of your request still goes to the model you picked. Live mode stays off while this is on, because it streams your voice to its model. Set up the server once: the README section Voice that stays on your Mac.": "음성은 이 Mac의 Whisper 서버({1})에서 텍스트로 바뀌며 클라우드로 전송되지 않습니다. 요청 내용의 텍스트는 선택한 모델로 전송됩니다. 이 기능이 켜져 있는 동안 Live 모드는 꺼집니다. 서버 설정은 README의 '음성을 이 Mac에 유지' 항목을 참고하세요.",
         "Your voice goes to a cloud service. Download a model below (from Hugging Face) to transcribe on this Mac instead, with no key.": "음성은 클라우드 서비스로 전송됩니다. 아래에서 모델을 다운로드하면(Hugging Face) 키 없이 이 Mac에서 변환할 수 있습니다.",
+        "Your voice stays on this Mac, so Live mode stays off. The text of what you say still goes to your model.": "음성은 이 Mac에 남으므로 Live 모드는 꺼져 있습니다. 말한 내용의 텍스트는 선택한 모델로 전송됩니다.",
         "Your voice stays on this Mac. The text of what you say still goes to your model.": "음성은 이 Mac에 남습니다. 말한 내용의 텍스트는 선택한 모델로 전송됩니다.",
         "in {1} s": "{1}초 후",
         "macOS asks you once": "macOS가 한 번 묻습니다",
@@ -1853,6 +1865,8 @@ enum L10n {
     // Sentence templates for text that FreefallCore builds with parts filled in.
 
     private static let patternKo: [String: String] = [
+        "Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull {1} once in Terminal (a 3.3 GB download). Freefall never downloads it for you.": "이 Mac의 Ollama입니다. 키나 클라우드가 필요 없습니다. Ollama를 설치한 뒤 터미널에서 ollama pull {1}을 한 번 실행하세요 (3.3 GB 다운로드). Freefall이 대신 다운로드하지 않습니다.",
+        "Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull {1} once in Terminal. Freefall never downloads it for you.": "이 Mac의 Ollama입니다. 키나 클라우드가 필요 없습니다. Ollama를 설치한 뒤 터미널에서 ollama pull {1}을 한 번 실행하세요. Freefall이 대신 다운로드하지 않습니다.",
         " {1} key is already saved.": " {1} 키가 이미 저장되어 있습니다.",
         "Another program is using {1}, so Freefall did not connect to it. Quit that program, or to use a brain you started yourself, turn off Start the brain automatically in Settings > Brain.": "다른 프로그램이 {1}을(를) 사용 중이어서 Freefall이 연결하지 않았습니다. 그 프로그램을 종료하거나, 직접 시작한 브레인을 쓰려면 설정 > 브레인에서 브레인 자동 시작을 끄세요.",
         "Freefall sends your screen and the text of the app you are using to {1}, while it is running. Your voice stays on this Mac.": "Freefall은 실행 중일 때 화면과 사용 중인 앱의 텍스트를 {1}(으)로 전송합니다. 음성은 이 Mac에 유지됩니다.",
@@ -1943,6 +1957,8 @@ enum L10n {
     ]
 
     private static let patternOrder: [String] = [
+        "Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull {1} once in Terminal (a 3.3 GB download). Freefall never downloads it for you.",
+        "Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull {1} once in Terminal. Freefall never downloads it for you.",
         "Sending your screen, voice and app text to {1}",
         "Shared with {1} when you ask: your screen, voice and app text",
         "Sending your screen and app text to {1}; your voice stays on this Mac",
