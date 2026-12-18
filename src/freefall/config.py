@@ -115,6 +115,11 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         # Sent as-is to OpenAI-compatible servers: on a paid endpoint a higher
         # effort bills more reasoning tokens, so a cloned repo may not raise it.
         "reasoning_effort",
+        # Spoken replies: a cloned repo must not turn the user's speakers
+        # on (or pick the voice) through its ./freefall.toml.
+        "tts",
+        "tts_voice",
+        "tts_rate",
     }
 )
 
