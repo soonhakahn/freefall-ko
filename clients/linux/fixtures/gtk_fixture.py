@@ -9,17 +9,21 @@ client did without reading the screen. The password is never written out.
 """
 
 import argparse
+import faulthandler
 import json
 import os
 import sys
 
-import gi
-from gi.repository import GLib
 
 SECRET = "hunter2-not-for-the-model"
 
 
 def main():
+    # The harness times out after 10s; leave a stack trace if startup hangs.
+    faulthandler.dump_traceback_later(8)
+    import gi
+    from gi.repository import GLib
+
     p = argparse.ArgumentParser()
     p.add_argument("status")
     p.add_argument("--name", default="freefall-fixture")
@@ -84,6 +88,7 @@ def main():
     win.connect("destroy", Gtk.main_quit)
     win.show_all()
     save()
+    faulthandler.cancel_dump_traceback_later()
     print("READY", flush=True)
     Gtk.main()
     return 0

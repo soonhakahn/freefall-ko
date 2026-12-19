@@ -256,6 +256,7 @@ def test_server_events_become_live_events():
     assert evs[8].args == {"target": "field"}
     assert "RESOURCE_EXHAUSTED" in evs[11].text and KEY not in evs[11].text
 
+
 def test_tool_results_and_text_turns():
     async def run():
         duplex_sock, live1_sock = FakeSocket(), FakeSocket()
@@ -607,7 +608,13 @@ def test_interim_preview_ignores_late_and_reused_ids():
     b, _ = backend(FakeSocket([]))
     sources = {}
     start = {"event_type": "output.transcript.start", "transcript_id": "u1", "source": "user"}
-    interim = {"event_type": "output.transcript.delta", "transcript_id": "u1", "source": "user", "transcription_type": "interim", "text": "new"}
+    interim = {
+        "event_type": "output.transcript.delta",
+        "transcript_id": "u1",
+        "source": "user",
+        "transcription_type": "interim",
+        "text": "new",
+    }
     b._map(start, sources)
     b._map({"event_type": "output.transcript.delta", "transcript_id": "u1", "text": "old"}, sources)
     assert b._map({**interim, "source": "model"}, sources) == []
@@ -616,7 +623,6 @@ def test_interim_preview_ignores_late_and_reused_ids():
     assert len(preview) == 1 and preview[0].kind == "transcript_preview" and preview[0].text == "new"
     b._map({"event_type": "output.transcript.stop", "transcript_id": "u1"}, sources)
     assert b._map(interim, sources) == []
-
 
 
 def test_late_committed_delta_does_not_reopen_stopped_transcript():
@@ -634,6 +640,7 @@ def test_late_committed_delta_does_not_reopen_stopped_transcript():
     b._map(start, sources)
     assert b._map({**delta, "text": "fresh"}, sources)[0].text == "fresh"
 
+
 def test_late_or_wrong_source_stop_does_not_end_active_transcript():
     b, _ = backend(FakeSocket([]))
     sources = {}
@@ -649,6 +656,7 @@ def test_late_or_wrong_source_stop_does_not_end_active_transcript():
     final = b._map({"event_type": "output.transcript.stop", "transcript_id": "u2"}, sources)
     assert final[0].final and final[0].text == "second"
     assert b._map({"event_type": "output.transcript.stop", "transcript_id": "obsolete"}, sources) == []
+
 
 def test_new_user_start_supersedes_unfinished_old_user_transcript():
     b, _ = backend(FakeSocket([]))
