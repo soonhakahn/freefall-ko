@@ -123,10 +123,7 @@ impl WinAx {
                 is_enabled: e.CachedIsEnabled().map(|b| b.as_bool()).unwrap_or(false),
                 is_password,
                 process_id: e.CachedProcessId().unwrap_or(0) as u32,
-                class_name: e
-                    .CachedClassName()
-                    .map(|s| s.display().to_string())
-                    .unwrap_or_default(),
+                class_name: e.CachedClassName().map(|s| s.display().to_string()).unwrap_or_default(),
                 is_dialog: cached_bool(e, property::IS_DIALOG),
                 is_modal: cached_bool(e, property::WINDOW_IS_MODAL),
                 // Screen rect for now; mapped to frame pixels by `tree`.
