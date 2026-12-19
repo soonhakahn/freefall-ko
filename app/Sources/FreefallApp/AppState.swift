@@ -960,6 +960,7 @@ final class AppState: ObservableObject {
     /// What the app does with a session's events. Separate from opening it,
     /// so tests can drive a session that never connects anywhere.
     func wire(_ s: ClientSession) {
+        s.onStopAudio = { [weak self] in self?.cancelCaptureForStop() }
         s.events.connected = { [weak self, weak s] created in
             guard let self, let s, self.session === s else { return }
             self.status = .connected
@@ -1190,7 +1191,17 @@ final class AppState: ObservableObject {
         connect()
     }
 
+    private func cancelCaptureForStop() {
+        if live { endLive(notify: true); return }
+        guard listening else { return }
+        endAudioCapture()
+        mic.stop()
+        listening = false
+        overlay.model.setMicLevel(0)
+    }
+
     func stop() {
+        cancelCaptureForStop()
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
         session?.userStop()
         cancelFirstLook("Stopped before it finished.")
@@ -1223,12 +1234,11 @@ final class AppState: ObservableObject {
         mic.onChunk = { [weak self] c in
             guard let self else { return }
             self.audioWatchLock.lock()
-            let current = self.audioGeneration
-            self.audioWatchLock.unlock()
-            guard current == gen else { return }
-            if requiresLive && !self.live { return }
+            guard self.audioGeneration == gen else { self.audioWatchLock.unlock(); return }
+            if requiresLive && !self.live { self.audioWatchLock.unlock(); return }
             self.audioSeq &+= 1
             self.session?.sendAudio(c, seq: self.audioSeq)
+            self.audioWatchLock.unlock()
             self.noteAudio(gen, at: self.audioClock())
         }
         stopAudioWatch?()
@@ -1355,9 +1365,9 @@ final class AppState: ObservableObject {
         live = false
         liveDetail = nil
         session?.useLiveVoicePlayer(nil)
+        endAudioCapture()
         mic.stop()
         (mic as? MicStreamer)?.useVoiceProcessing = false
-        endAudioCapture()
         if notify { session?.stopLive() }
         overlay.model.setMicLevel(0)
         overlay.model.set(state: .idle)
@@ -1391,8 +1401,8 @@ final class AppState: ObservableObject {
 
     func stopListening() {
         guard listening, !live else { return }
-        mic.stop()
         endAudioCapture()
+        mic.stop()
         listening = false
         session?.endAudio()
         overlay.model.set(state: .thinking)
