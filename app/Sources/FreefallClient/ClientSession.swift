@@ -124,6 +124,7 @@ public final class ClientSession {
     /// in Settings silences the session that is already open.
     public var speakLive: Bool { didSet { if oldValue, !speakLive { voice.flush() } } }
     public var events = SessionEvents()
+    public var onStopAudio: (() -> Void)?
     public let clock = SessionClock()
     public let executor: Executor
     public let connection: BrainConnection
@@ -1422,7 +1423,11 @@ public final class ClientSession {
     /// Cancel pending work, release held input, tell the brain.
     func halt(nack scope: NackScope?) {
         invalidateFallback()
-        if scope == .escape { cancelTalk(); overlay?.model.clearTranscriptPreview() }
+        if scope == .escape {
+            onStopAudio?()
+            cancelTalk()
+            overlay?.model.clearTranscriptPreview()
+        }
         let interruptPlan = scope == .userInput && config.interruptsOnInput && planning && !takeoverPending
         planning = false
         overlay?.model.cancelPreview()  // nothing previewed runs after a stop

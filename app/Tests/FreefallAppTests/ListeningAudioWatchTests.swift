@@ -347,3 +347,44 @@ private func runOverlayErrorReset(_ state: AppState) {
     #expect(state.overlay.model.state == .waiting && state.overlay.model.confirm != nil)
     state.endLive(notify: false)
 }
+@MainActor @Test func stopDuringPushToTalkStopsMicAndRejectsLateFrames() {
+    let mic = FakeMic()
+    let state = watchState(mic)
+    let session = state.session!
+    state.wire(session)
+    state.startListening()
+    let oldChunk = mic.onChunk
+    mic.emit()
+    let beforeStop = session.connection.sentFrames
+    #expect(beforeStop == 1)
+    session.userStop()
+    #expect(!state.listening)
+    #expect(mic.stops == 1)
+    mic.emit()
+    #expect(session.connection.sentFrames == beforeStop)
+    state.stopListening()
+    state.startListening()
+    oldChunk?(Data([0, 0]))
+    #expect(session.connection.sentFrames == beforeStop)
+    mic.emit()
+    #expect(session.connection.sentFrames == beforeStop + 1)
+    state.stopListening()
+}
+@MainActor @Test func stopDuringLiveStopsMicAndRejectsLateFrames() {
+    let mic = FakeMic()
+    let state = watchState(mic)
+    let session = state.session!
+    state.wire(session)
+    state.setLive(true)
+    #expect(state.live)
+    let oldChunk = mic.onChunk
+    mic.emit()
+    let beforeStop = session.connection.sentFrames
+    #expect(beforeStop == 1)
+    session.userStop()
+    #expect(!state.live)
+    #expect(mic.stops == 1)
+    mic.emit()
+    oldChunk?(Data([0, 0]))
+    #expect(session.connection.sentFrames == beforeStop)
+}
